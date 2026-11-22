@@ -27,7 +27,26 @@ bignum where Bend's Nat (2^48) is too small.
 **Laws** (`PROPOSED.bend`, proved in `PROOF.bend`, `--verdict` too): `run_append`,
 the reader is a fold over the text (reading two pieces one after the other
 is reading them joined), so a text read piece by piece as it comes reads as
-the whole. Mutant (`../mutants.sh json`): end-of-text-forgets, caught.
+the whole. Mutant (`./mutants.sh`): end-of-text-forgets, caught.
 
 Not yet (wanted: `js.parse(js.show(j)) == Some j`, and
 `js.from(s, Some(js.to(s, v))) == Some v`).
+
+## This repository
+
+Written for mugen-app (mugen's chat in a browser) as part of its Bend
+backend, which replaced a Haskell one: a mention above of `backend/`,
+`server/` or `server/test/compare.sh` is that app's. The libraries written
+with it: [bend-wire](https://github.com/hhefesto/bend-wire), [bend-route](https://github.com/hhefesto/bend-route), [bend-files](https://github.com/hhefesto/bend-files), [bend-md](https://github.com/hhefesto/bend-md), [bend-sha2](https://github.com/hhefesto/bend-sha2), [bend-radix](https://github.com/hhefesto/bend-radix), [bend-text](https://github.com/hhefesto/bend-text), [bend-time](https://github.com/hhefesto/bend-time), [bend-entropy](https://github.com/hhefesto/bend-entropy), [bend-bcrypt](https://github.com/hhefesto/bend-bcrypt), [bend-bucket](https://github.com/hhefesto/bend-bucket).
+
+**Using it.** Bend imports by path: clone this repository as `bend-json/`
+beside your code,
+and import it: `import ../bend-json/Json.bend as X`. In a Nix build, copy the flake's
+source (or its `packages.default`) there.
+
+**Checks** (`nix flake check`, with the pinned Bend 2.0.39):
+`bend PROOF.bend --verdict` (its laws, rechecked by the BendTT kernel);
+`./mutants.sh` (each mistake in `probe/mutants/` caught by the laws);
+`bend FILE.bend --check-only` on each module.
+
+**License**: MIT (`LICENSE`).
