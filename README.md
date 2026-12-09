@@ -8,30 +8,56 @@ two lists). `js.show` writes a value as aeson writes one; `js.parse` reads
 JSON text (RFC 8259) back, one character at a time (`js.step`, a fold over
 the text).
 
+`js.show.spec` is what `js.show` means (js.items: one call deeper for each
+value and each character); `js.show` writes the same text in loops (each
+piece reversed onto what is written, the whole reversed once), so its depth
+is the value's nesting, not its size: a browser's JavaScript stack takes a
+list of thousands of records (`probe/show.mjs`: 4,000 records of 2,500
+characters, 14.6 MB, written back as read; the recursive one runs out of
+Chromium's and node's stack).
+
 A shape (`Codec.bend`, `js.Sh`) describes a type: `js.Val(s)` is the type
 (a function on the description, where aeson has a type class), `js.to(s, v)`
 its JSON as aeson's generic instances make it (fields by name, `Maybe` as
 null, a two-constructor sum as `{"contents":..,"tag":..}`), `js.from(s, j)`
 the value read back.
 
+**Aeson's words** (`Codec.bend`, `js.ae.*`): what aeson says when a body is
+not the JSON a reader written with `withObject`, `.:` and `.:?` (Text
+fields) wants, as servant answers it (400): `js.ae.read` (blank text, a
+value with more after it, text that is not JSON from its first character),
+`js.ae.object` (withObject NAME: expected Object, but encountered ...),
+`js.ae.field` (.:: key not found, or not a String, at aeson's path:
+`$.key` or `$['key']`), `js.ae.field.may` (.:?), `js.ae.fields.may`,
+`js.ae.has`. `probe/Words.bend`: 32 bodies, each told as docxty's Haskell
+backend (aeson 2) told it (`probe/words.expected`). Malformed JSON further
+in is told as not valid, or as "not enough input" when the text ends inside
+a value, without what aeson adds it expected there.
+
 `Real.bend`: a time as the Double Haskell writes (`rl.time(secs, ns)`): the
 Double nearest secs + ns/10^9, ties to even, and of the decimals that read
 back as it the shortest, the nearest (floatToDigits), with a 16-bit-limb
 bignum where Bend's Nat (2^48) is too small.
 
-**Checked.** `probe/Aeson.bend` reads the Haskell backend's own responses
-(aeson's bytes) and writes them back: the same bytes, every one; the stamps
-`/api/wait` sends are the same bytes as the Haskell backend's
-(`server/test/compare.sh`).
+**Checked.** `probe/Aeson.bend` reads aeson's own responses and writes them
+back: the same bytes, every one (`probe/aeson/`: docxty's Haskell backend's
+answers on made-up patients, control characters among them; mugen-app's
+`server/test/compare.sh` too).
 
-**Laws** (`PROPOSED.bend`, proved in `PROOF.bend`, `--verdict` too): `run_append`,
-the reader is a fold over the text (reading two pieces one after the other
-is reading them joined), so a text read piece by piece as it comes reads as
-the whole. Mutant (`./mutants.sh`): end-of-text-forgets, caught.
+**Laws** (`PROPOSED.bend`, proved in `PROOF.bend`, `--verdict` too):
+`run_append`, the reader is a fold over the text (reading two pieces one
+after the other is reading them joined), so a text read piece by piece as it
+comes reads as the whole; `show_spec`, `js.show` (the loop) writes what
+`js.show.spec` writes, for every value (through `w_items`: what the loop
+writes, reversed onto the rest, is what js.items writes before it; each
+piece's writer puts its text before the rest, the `dist_` lemmas; a
+string's characters and a lead's key likewise). Mutants (`./mutants.sh`,
+each caught): end-of-text-forgets, show-loop-drops-commas,
+show-loop-loses-a-quote, show-loop-keys-not-moved,
+show-loop-escapes-reversed.
 
 Not yet (wanted: `js.parse(js.show(j)) == Some j`, and
 `js.from(s, Some(js.to(s, v))) == Some v`).
-
 ## This repository
 
 Written for mugen-app (mugen's chat in a browser) as part of its Bend
@@ -47,6 +73,9 @@ source (or its `packages.default`) there.
 **Checks** (`nix flake check`, with the pinned Bend 2.0.39):
 `bend PROOF.bend --verdict` (its laws, rechecked by the BendTT kernel);
 `./mutants.sh` (each mistake in `probe/mutants/` caught by the laws);
+`probe/Words.bend` (aeson's words), `probe/Aeson.bend` (aeson's bytes),
+`probe/show.mjs` (the loop against the spec, in node; `probe/show-browser.sh`,
+by hand, in WebKit and Chromium);
 `bend FILE.bend --check-only` on each module.
 
 **License**: MIT (`LICENSE`).

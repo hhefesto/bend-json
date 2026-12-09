@@ -49,6 +49,25 @@
         mutants = inSource "mutants" [ pkgs.bash pkgs.patch ] ''
           bash ./mutants.sh
         '';
+        # Codec's aeson's words against the Haskell backend's (probe/words.expected)
+        words = inSource "words" [ pkgs.clang pkgs.diffutils ] ''
+          bend probe/Words.bend -o words
+          ./words > got
+          diff probe/words.expected got
+        '';
+        # aeson's own bytes (docxty's Haskell backend's answers, made-up
+        # patients, control characters), read and written back the same
+        aeson = inSource "aeson" [ pkgs.clang ] ''
+          bend probe/Aeson.bend -o aeson
+          ./aeson probe/aeson/*.json | tee out
+          ! grep -v '^same ' out
+        '';
+        # js.show (the loop) against js.show.spec, and a 14.6 MB list, in node
+        # (probe/show-browser.sh: the same in WebKit and Chromium, by hand)
+        show = inSource "show" [ pkgs.nodejs ] ''
+          bend Json.bend -o json.mjs
+          node probe/show.mjs ./json.mjs
+        '';
         modules = inSource "modules" [ ] (lib.concatMapStrings (m: ''
           echo "== ${m}"
           bend ${m}.bend --check-only 2>&1 | tee m.log

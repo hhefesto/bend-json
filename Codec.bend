@@ -207,3 +207,219 @@ def js.decode(+s: js.Sh, t: String) -> Maybe<&2, js.Val(s)>:
 
 def js.encode(+s: js.Sh, v: js.Val(s)) -> String:
   J.js.show(js.to(s, v))
+
+# Aeson's words
+# -------------
+#
+# What aeson says when a body is not the JSON its reader wants, as servant
+# answers it (400, the text as it is): for readers written with withObject,
+# .: and .:? on Text fields (docxty's and the other Haskell backends'
+# FromJSON instances). Exact, as aeson 2's: blank text ("not enough
+# input"); a value with more after it ("endOfInput at" the rest as aeson
+# shows it: to the line's end, without spaces, tabs, returns or quotes);
+# text not JSON from its first character ("Failed reading: not a valid json
+# value at", shown so); a value that is not an object; a key missing; a
+# field that is not text (at aeson's path to it: $.key, or $['key'] for a
+# key that is not an identifier). Malformed JSON further in is told as the
+# third kind, or, when the text ends inside its value, as "not enough
+# input": aeson adds what it expected there, which is not said here.
+
+def js.ae.kind(j: J.js.Json) -> String:
+  match j:
+    case J.js.Null{}:
+      "Null"
+    case J.js.Bool{b}:
+      "Boolean"
+    case J.js.Number{n}:
+      "Number"
+    case J.js.Str{s}:
+      "String"
+    case J.js.Arr{xs}:
+      "Array"
+    case J.js.Obj{ks, vs}:
+      "Object"
+
+# JSON's white space
+def js.ae.ws(+c: U32) -> Bool:
+  U32.is_eq(c, 32) || (U32.is_eq(c, 9) || (U32.is_eq(c, 10) || U32.is_eq(c, 13)))
+
+def js.ae.blank(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      True{}
+    case SCon{Chr{+c}, t}:
+      js.ae.ws(c) && js.ae.blank(t)
+
+def js.ae.keep(+c: U32, +acc: String) -> String:
+  Bool.pick(String, U32.is_eq(c, 32) || (U32.is_eq(c, 9) || (U32.is_eq(c, 13) || U32.is_eq(c, 34))), acc, SCon{Chr{c}, acc})
+
+def js.ae.shown.at(nl: Bool, +c: U32, acc: String, more: String -> String) -> String:
+  match nl:
+    case True{}:
+      J.js.rev.onto(acc, "")
+    case False{}:
+      more(js.ae.keep(c, acc))
+
+def js.ae.shown.go(s: String, acc: String) -> String:
+  match s:
+    case SNil{}:
+      J.js.rev.onto(acc, "")
+    case SCon{Chr{+c}, t}:
+      js.ae.shown.at(U32.is_eq(c, 10), c, acc, a => js.ae.shown.go(t, a))
+
+# the rest of a text as aeson shows it in a refusal: to the line's end,
+# without spaces, tabs, returns or quotes (a loop)
+def js.ae.shown(s: String) -> String:
+  js.ae.shown.go(s, "")
+
+def js.ae.done(st: J.js.St) -> Bool:
+  Maybe.is_some(&2, J.js.Json, J.js.fin(st))
+
+def js.ae.is.bad(+st: J.js.St) -> Bool:
+  match st:
+    case J.js.St{x, J.js.MBad{}}:
+      True{}
+    case y:
+      False{}
+
+def js.ae.why.at(bad: Bool, before: Bool, +c: U32, t: String, +st: J.js.St, +all: String, more: Unit -> String) -> String:
+  match bad before:
+    case True{} True{}:
+      "Error in $: endOfInput at '" ++ js.ae.shown(SCon{Chr{c}, t}) ++ "'"
+    case True{} False{}:
+      "Error in $: Failed reading: not a valid json value at '" ++ js.ae.shown(all) ++ "'"
+    case False{} x:
+      more(Unit{})
+
+# why text that is not blank does not read as JSON: the reader run a
+# character at a time to where it fails (a loop)
+def js.ae.why.go(s: String, +st: J.js.St, +all: String) -> String:
+  match s:
+    case SNil{}:
+      "Error in $: not enough input"
+    case SCon{Chr{+c}, +t}:
+      js.ae.why.at(js.ae.is.bad(J.js.step(st, c)), js.ae.done(st), c, t, st, all, u => js.ae.why.go(t, J.js.step(st, c), all))
+
+def js.ae.parsed(m: Maybe<&2, J.js.Json>, +s: String) -> Result<&2, &2, String, J.js.Json>:
+  match m:
+    case Some{j}:
+      Done{j}
+    case None{}:
+      Fail{js.ae.why.go(s, J.js.St{[], J.js.MVal{}}, s)}
+
+def js.ae.read.at(blank: Bool, +s: String) -> Result<&2, &2, String, J.js.Json>:
+  match blank:
+    case True{}:
+      Fail{"Error in $: not enough input"}
+    case False{}:
+      js.ae.parsed(J.js.parse(s), s)
+
+# a body read as JSON, or aeson's words for why not
+def js.ae.read(+s: String) -> Result<&2, &2, String, J.js.Json>:
+  js.ae.read.at(js.ae.blank(s), s)
+
+def js.ae.object.of(+name: String, j: J.js.Json) -> Result<&2, &2, String, J.js.Json>:
+  match j:
+    case J.js.Obj{ks, vs}:
+      Done{J.js.Obj{ks, vs}}
+    case x:
+      Fail{"Error in $: parsing " ++ name ++ " failed, expected Object, but encountered " ++ js.ae.kind(x)}
+
+def js.ae.object.r(+name: String, r: Result<&2, &2, String, J.js.Json>) -> Result<&2, &2, String, J.js.Json>:
+  match r:
+    case Fail{e}:
+      Fail{e}
+    case Done{j}:
+      js.ae.object.of(name, j)
+
+# a body read as an object (withObject NAME), or why not
+def js.ae.object(+name: String, +s: String) -> Result<&2, &2, String, J.js.Json>:
+  js.ae.object.r(name, js.ae.read(s))
+
+def js.ae.alnum.go(s: String, ok: Bool) -> Bool:
+  match s:
+    case SNil{}:
+      ok
+    case SCon{+h, t}:
+      js.ae.alnum.go(t, ok && (Char.is_alpha(h) || Char.is_digit(h)))
+
+# an identifier, as aeson's paths have one: a letter, then letters and digits
+def js.ae.ident(s: String) -> Bool:
+  match s:
+    case SNil{}:
+      False{}
+    case SCon{+h, t}:
+      Char.is_alpha(h) && js.ae.alnum.go(t, True{})
+
+def js.ae.esc.key(s: String) -> String:
+  match s:
+    case SNil{}:
+      ""
+    case SCon{Chr{+c}, t}:
+      Bool.pick(String, U32.is_eq(c, 39) || U32.is_eq(c, 92), "\\", "") ++ SCon{Chr{c}, js.ae.esc.key(t)}
+
+# aeson's path to a key: ".k" when k is an identifier, else "['k']" (its '
+# and \ escaped)
+def js.ae.path(+k: String) -> String:
+  Bool.pick(String, js.ae.ident(k), "." ++ k, "['" ++ js.ae.esc.key(k) ++ "']")
+
+# a field's value as Text, or why not
+def js.ae.text(+k: String, j: J.js.Json) -> Result<&2, &2, String, String>:
+  match j:
+    case J.js.Str{s}:
+      Done{s}
+    case x:
+      Fail{"Error in $" ++ js.ae.path(k) ++ ": parsing Text failed, expected String, but encountered " ++ js.ae.kind(x)}
+
+def js.ae.field.of(m: Maybe<&2, J.js.Json>, +k: String) -> Result<&2, &2, String, String>:
+  match m:
+    case None{}:
+      Fail{"Error in $: key \"" ++ k ++ "\" not found"}
+    case Some{j}:
+      js.ae.text(k, j)
+
+# o .: k, a Text
+def js.ae.field(+o: J.js.Json, +k: String) -> Result<&2, &2, String, String>:
+  js.ae.field.of(J.js.get(o, k), k)
+
+def js.ae.some(r: Result<&2, &2, String, String>) -> Result<&2, &2, String, Maybe<&2, String>>:
+  match r:
+    case Fail{e}:
+      Fail{e}
+    case Done{s}:
+      Done{Some{s}}
+
+def js.ae.may.of(m: Maybe<&2, J.js.Json>, +k: String) -> Result<&2, &2, String, Maybe<&2, String>>:
+  match m:
+    case None{}:
+      Done{None{}}
+    case Some{J.js.Null{}}:
+      Done{None{}}
+    case Some{j}:
+      js.ae.some(js.ae.text(k, j))
+
+# o .:? k, a Maybe Text (missing or null: Nothing)
+def js.ae.field.may(+o: J.js.Json, +k: String) -> Result<&2, &2, String, Maybe<&2, String>>:
+  js.ae.may.of(J.js.get(o, k), k)
+
+# whether o has the key k (KeyMap.member)
+def js.ae.has(+o: J.js.Json, +k: String) -> Bool:
+  Maybe.is_some(&2, J.js.Json, J.js.get(o, k))
+
+def js.ae.mays.next(r: Result<&2, &2, String, Maybe<&2, String>>, more: List<&2, Maybe<&2, String>> -> Result<&2, &2, String, List<&2, Maybe<&2, String>>>, acc: List<&2, Maybe<&2, String>>) -> Result<&2, &2, String, List<&2, Maybe<&2, String>>>:
+  match r:
+    case Fail{e}:
+      Fail{e}
+    case Done{m}:
+      more(m <> acc)
+
+def js.ae.mays.go(+o: J.js.Json, ks: List<&2, String>, acc: List<&2, Maybe<&2, String>>) -> Result<&2, &2, String, List<&2, Maybe<&2, String>>>:
+  match ks:
+    case Nil{}:
+      Done{List.reverse(&2, Maybe<&2, String>, acc)}
+    case Con{+k, t}:
+      js.ae.mays.next(js.ae.field.may(o, k), a => js.ae.mays.go(o, t, a), acc)
+
+# o .:? k for each k, read in order: the first refusal is the one told
+def js.ae.fields.may(+o: J.js.Json, ks: List<&2, String>) -> Result<&2, &2, String, List<&2, Maybe<&2, String>>>:
+  js.ae.mays.go(o, ks, [])

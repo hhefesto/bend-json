@@ -1,0 +1,11 @@
+--- a/Json.bend	2026-12-08 20:34:04.963532672 -0600
++++ b/Json.bend	2026-12-08 20:34:04.965093442 -0600
+@@ -623,7 +623,7 @@
+     case True{} Nil{}:
+       []
+     case True{} Con{k, +kt}:
+-      kt
++      Con{k, kt}
+     case False{} ks:
+       ks
+ 

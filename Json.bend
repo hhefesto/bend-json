@@ -576,9 +576,96 @@ def js.items(xs: List<&2, js.Json>, ks: List<&2, String>, +obj: Bool, first: Boo
     case Con{js.Obj{yks, yvs}, t}:
       js.lead(first, obj, ks, kt => SCon{Chr{123}, js.items(yvs, yks, True{}, True{}, SCon{Chr{125}, js.items(t, kt, obj, False{}, out)})})
 
+# a value's text, as aeson writes it: what js.show means (js.show is this,
+# as a loop)
+def js.show.spec(j: js.Json) -> String:
+  js.items([j], [], False{}, True{}, "")
+
+# Writing, as a loop
+# ------------------
+#
+# js.show writes what js.show.spec writes, going through an array's or an
+# object's values, and a string's characters, in loops: each piece's text is
+# put reversed onto what is written so far, and the whole reversed once at
+# the end. So its depth is the value's nesting, not its size (js.items goes
+# one call deeper for each value, and js.esc for each character): a
+# browser's JavaScript stack, a phone's too, takes a list of thousands of
+# records (probe/show.mjs: 4,000 records of 2,500 characters, in WebKit and
+# Chromium).
+
+# s reversed onto acc (a loop)
+def js.rev.onto(s: String, acc: String) -> String:
+  match s:
+    case SNil{}:
+      acc
+    case SCon{h, t}:
+      js.rev.onto(t, SCon{h, acc})
+
+# s escaped (js.esc's text), reversed onto acc (a loop)
+def js.esc.rev(s: String, acc: String) -> String:
+  match s:
+    case SNil{}:
+      acc
+    case SCon{Chr{+c}, t}:
+      js.esc.rev(t, js.rev.onto(js.esc.char(U32.is_lt(c, 32), c, ""), acc))
+
+# the key a value goes under ("": none left)
+def js.k.head(+ks: List<&2, String>) -> String:
+  match ks:
+    case Nil{}:
+      ""
+    case Con{+k, kt}:
+      k
+
+# the keys after it (an array's values take none)
+def js.k.next(obj: Bool, +ks: List<&2, String>) -> List<&2, String>:
+  match obj ks:
+    case True{} Nil{}:
+      []
+    case True{} Con{k, +kt}:
+      kt
+    case False{} ks:
+      ks
+
+def js.sep.rev(first: Bool, acc: String) -> String:
+  match first:
+    case True{}:
+      acc
+    case False{}:
+      SCon{Chr{44}, acc}
+
+# what comes before a value (js.lead's text: a comma unless first; in an
+# object its key, quoted, and a colon), reversed onto acc
+def js.lead.rev(first: Bool, obj: Bool, +ks: List<&2, String>, acc: String) -> String:
+  match obj:
+    case True{}:
+      SCon{Chr{58}, SCon{Chr{34}, js.esc.rev(js.k.head(ks), SCon{Chr{34}, js.sep.rev(first, acc)})}}
+    case False{}:
+      js.sep.rev(first, acc)
+
+# The values xs, each after its key ks (in an object: obj), comma between
+# (first: none before the first), their text reversed onto acc: a loop over
+# the values, going into an array or an object only as deep as they nest.
+def js.w(xs: List<&2, js.Json>, +ks: List<&2, String>, +obj: Bool, first: Bool, acc: String) -> String:
+  match xs:
+    case Nil{}:
+      acc
+    case Con{js.Null{}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, js.rev.onto("null", js.lead.rev(first, obj, ks, acc)))
+    case Con{js.Bool{b}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, js.rev.onto(js.bool(b, ""), js.lead.rev(first, obj, ks, acc)))
+    case Con{js.Number{n}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, js.rev.onto(js.num(n, ""), js.lead.rev(first, obj, ks, acc)))
+    case Con{js.Str{s}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, SCon{Chr{34}, js.esc.rev(s, SCon{Chr{34}, js.lead.rev(first, obj, ks, acc)})})
+    case Con{js.Arr{ys}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, SCon{Chr{93}, js.w(ys, [], False{}, True{}, SCon{Chr{91}, js.lead.rev(first, obj, ks, acc)})})
+    case Con{js.Obj{yks, yvs}, t}:
+      js.w(t, js.k.next(obj, ks), obj, False{}, SCon{Chr{125}, js.w(yvs, yks, True{}, True{}, SCon{Chr{123}, js.lead.rev(first, obj, ks, acc)})})
+
 # a value's text, as aeson writes it
 def js.show(j: js.Json) -> String:
-  js.items([j], [], False{}, True{}, "")
+  js.rev.onto(js.w([j], [], False{}, True{}, ""), "")
 
 # Reading
 # -------

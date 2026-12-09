@@ -13,3 +13,10 @@ law run_append:
   for st: J.js.St
   {J.js.run(String.append(a, b), st) == J.js.run(b, J.js.run(a, st)) : J.js.St}
 
+
+# js.show writes a value as js.show.spec, its definition, does: in a loop,
+# its depth the value's nesting (a browser's stack takes thousands of
+# records), the same text for every value.
+law show_spec:
+  for j: J.js.Json
+  {J.js.show(j) == J.js.show.spec(j) : String}

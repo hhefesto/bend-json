@@ -1,0 +1,11 @@
+--- a/Json.bend	2026-12-08 20:34:04.943081751 -0600
++++ b/Json.bend	2026-12-08 20:34:04.945093281 -0600
+@@ -657,7 +657,7 @@
+     case Con{js.Number{n}, t}:
+       js.w(t, js.k.next(obj, ks), obj, False{}, js.rev.onto(js.num(n, ""), js.lead.rev(first, obj, ks, acc)))
+     case Con{js.Str{s}, t}:
+-      js.w(t, js.k.next(obj, ks), obj, False{}, SCon{Chr{34}, js.esc.rev(s, SCon{Chr{34}, js.lead.rev(first, obj, ks, acc)})})
++      js.w(t, js.k.next(obj, ks), obj, False{}, js.esc.rev(s, SCon{Chr{34}, js.lead.rev(first, obj, ks, acc)}))
+     case Con{js.Arr{ys}, t}:
+       js.w(t, js.k.next(obj, ks), obj, False{}, SCon{Chr{93}, js.w(ys, [], False{}, True{}, SCon{Chr{91}, js.lead.rev(first, obj, ks, acc)})})
+     case Con{js.Obj{yks, yvs}, t}:

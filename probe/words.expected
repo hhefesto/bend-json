@@ -1,0 +1,32 @@
+Error in $: not enough input
+Error in $: not enough input
+Error in $: not enough input
+Error in $: Failed reading: not a valid json value at 'garbage'
+Error in $: Failed reading: not a valid json value at 'garbagestuff'
+Error in $: Failed reading: not a valid json value at 'garbage'
+Error in $: endOfInput at 'xyzabc'
+Error in $: endOfInput at 'x'
+Error in $: endOfInput at 'xy'
+Error in $: endOfInput at 'ab'
+Error in $: endOfInput at 'x'
+Error in $: endOfInput at 'false'
+Error in $: endOfInput at '}'
+Error in $: endOfInput at 'éx'
+Error in $: parsing NoteReq failed, expected Object, but encountered Array
+Error in $: parsing NoteReq failed, expected Object, but encountered String
+Error in $: parsing NoteReq failed, expected Object, but encountered Number
+Error in $: parsing NoteReq failed, expected Object, but encountered Null
+Error in $: parsing NoteReq failed, expected Object, but encountered Boolean
+ok {"content":"a"}
+Error in $: key "content" not found
+Error in $.content: parsing Text failed, expected String, but encountered Number
+Error in $.content: parsing Text failed, expected String, but encountered Null
+Error in $.content: parsing Text failed, expected String, but encountered Array
+Error in $.content: parsing Text failed, expected String, but encountered Object
+Error in $.content: parsing Text failed, expected String, but encountered Boolean
+Error in $.username: parsing Text failed, expected String, but encountered Null
+Error in $['historia_fecha']: parsing Text failed, expected String, but encountered Number
+Error in $.dob: parsing Text failed, expected String, but encountered Number
+ok none
+ok none
+ok 1/2
