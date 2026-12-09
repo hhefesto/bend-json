@@ -16,6 +16,8 @@
       # the libraries this one imports (../bend-NAME/), put beside it
       deps = [  ];
       modules = [ "Json" "Codec" "Real" ];
+      # what the hub's package holds beside hub/Package.bend and the LICENSE
+      hubFiles = modules ++ [ "PROOF" "PROPOSED" ];
       # modules over foreign (C) effects: the check names those defs, and
       # nothing else may fail
       foreign = [ ];
@@ -33,13 +35,38 @@
         '';
     in {
       # the source, to put beside a Bend program as bend-json/
-      packages.${system}.default = pkgs.runCommand "bend-json" { } ''
+      packages.${system} = {
+      default = pkgs.runCommand "bend-json" { } ''
         cp -r ${self} $out
         chmod u+w $out
         rm -f $out/flake.nix $out/flake.lock
       '';
+      # the package for the Bend hub, as `bend Package.bend --publish
+      # hhefesto-json@VERSION` takes it: hub/Package.bend (it imports every
+      # module) beside the modules, their laws and proofs, and the LICENSE
+      hub = pkgs.runCommand "bend-json-hub" { } ''
+        mkdir $out
+        cp ${self}/hub/Package.bend ${self}/LICENSE $out/
+        cp ${lib.concatMapStringsSep " " (f: "${self}/${f}.bend") hubFiles} $out/
+      '';
+      };
 
       checks.${system} = {
+        # the hub's package checks as it will be published, alone (an empty
+        # BEND_LIB): its entry and all it imports, under --verdict; and it
+        # holds those files and no others
+        hub = pkgs.runCommand "bend-json-hub-check" { nativeBuildInputs = [ bend ]; } ''
+          export HOME=$TMPDIR BEND_NO_TELEMETRY=1 BEND_LIB=$TMPDIR/lib
+          mkdir $BEND_LIB
+          cp -r ${self.packages.${system}.hub} w
+          chmod -R u+w w
+          cd w
+          bend Package.bend --verdict 2>&1 | tee ../log
+          grep -qx 'ALL PROOFS CHECK' ../log
+          find . -type f | sort | tee ../files
+          test "$(wc -l < ../files)" = ${toString (2 + builtins.length hubFiles)}
+          cp ../log $out
+        '';
         # its laws, proved, rechecked by the BendTT kernel
         proofs = inSource "proofs" [ ] ''
           bend PROOF.bend --verdict 2>&1 | tee proof.log
