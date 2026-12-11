@@ -15,7 +15,7 @@
       bend = bend-frp.packages.${system}.bend;
       # the libraries this one imports (../bend-NAME/), put beside it
       deps = [  ];
-      modules = [ "Json" "Codec" "Real" ];
+      modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" ];
       # what the hub's package holds beside hub/Package.bend and the LICENSE
       hubFiles = modules ++ [ "PROOF" "PROPOSED" ];
       # modules over foreign (C) effects: the check names those defs, and

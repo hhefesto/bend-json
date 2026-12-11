@@ -34,6 +34,25 @@ backend (aeson 2) told it (`probe/words.expected`). Malformed JSON further
 in is told as not valid, or as "not enough input" when the text ends inside
 a value, without what aeson adds it expected there.
 
+**A request's body, as aeson 2.2 reads it** (`Aeson.bend`, `ae.*`;
+`Shape.bend`, `sh.*`; `Int.bend`, `in.*`). `Aeson.bend` is aeson's
+`eitherDecode` on a body's bytes with the decoders its generic `FromJSON`
+instances are made of (a record's field, a Maybe, a list, Text, Bool, the
+bounded integers), and, when the body does not read, aeson's own words for
+why, as servant answers them (400): its tokenizer's ("Unexpected
+end-of-input, expecting :"), or "Error in $.key: parsing T(C) failed, ...".
+`Shape.bend` is a body's type as a value (`sh.T`: a record with its Haskell
+name and its fields in the order declared, a Maybe, a list, an enum of
+nullary constructors, Text, Bool, Int, Int64, Double) and `sh.read(t,
+bytes)`: the body normalized (the declared fields only, in order; a missing
+Maybe null; an integer as its digits), or aeson's words. bend-route reads a
+route's JSON body with it (`rt.Json`). `Int.bend` is a 64-bit integer held
+as its digits (a Nat past 2^48-1 stops a Bend program), read as aeson and
+http-api-data read one; it is bend-pg's `Int.bend`, here because both
+readers need it and bend-pg depends on this library. Written for directo
+(`Aeson.bend`) and xpsOasis (`Shape.bend`), whose comparisons against their
+Haskell backends check them (xpsOasis: `server/test/cases/*.txt`).
+
 `Real.bend`: a time as the Double Haskell writes (`rl.time(secs, ns)`): the
 Double nearest secs + ns/10^9, ties to even, and of the decimals that read
 back as it the shortest, the nearest (floatToDigits), with a 16-bit-limb
