@@ -17,7 +17,7 @@
       bend = bend-frp.packages.${system}.bend;
       # the libraries this one imports (../bend-NAME/), put beside it
       deps = [ "time" ];
-      modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" ];
+      modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" "Double" ];
       # what the hub's package holds beside hub/Package.bend and the LICENSE
       # (not Shape yet: it imports ../bend-time/, which the hub's package
       # would have to carry beside it)
@@ -92,6 +92,16 @@
           bend probe/Aeson.bend -o aeson
           ./aeson probe/aeson/*.json | tee out
           ! grep -v '^same ' out
+        '';
+        # Double.bend against GHC's Double (probe/double.expected, written by
+        # probe/double-oracle.hs): + - * /, cos, sin, showFFloat, read; run
+        # by Bend and in node, the same
+        double = inSource "double" [ pkgs.nodejs pkgs.diffutils ] ''
+          bend probe/Double.bend | grep -v '^$' > got
+          diff probe/double.expected got
+          bend probe/Double.bend -o double.mjs
+          node --stack-size=256 -e 'import(process.argv[1]).then((m) => console.log(m.default.report()))' "$PWD/double.mjs" | grep -v '^$' > got.js
+          diff probe/double.expected got.js
         '';
         # js.show (the loop) against js.show.spec, and a 14.6 MB list, in node
         # (probe/show-browser.sh: the same in WebKit and Chromium, by hand)

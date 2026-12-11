@@ -59,6 +59,19 @@ Double nearest secs + ns/10^9, ties to even, and of the decimals that read
 back as it the shortest, the nearest (floatToDigits), with a 16-bit-limb
 bignum where Bend's Nat (2^48) is too small.
 
+`Double.bend` (`db.*`): GHC's Double, for a page that draws what a Reflex
+page drew (xpsOasis's dashboard: its charts' coordinates). `db.add`,
+`db.sub`, `db.mul`, `db.div` worked out exactly on 16-bit-limb naturals
+and rounded to the nearest, ties to even (IEEE 754); `db.cos`, `db.sin`
+correctly rounded (a Taylor series in fixed point at 2^-200); `db.fixed(d,
+x)`, Haskell's `showFFloat (Just d) x` (floatToDigits, then roundTo);
+`db.read(s)`, the Double nearest a number's text, as `read` makes it.
+No subnormals, infinities or NaN. glibc's cos and sin, which GHC calls, are
+not always correctly rounded (1 ulp off on 1 of the probe's 344 angles):
+there this module gives the nearest. `probe/double-oracle.hs` (runghc)
+writes `probe/Double.bend` and the answers GHC gives,
+`probe/double.expected` (2782 cases); Bend's run and node's give them all.
+
 **Checked.** `probe/Aeson.bend` reads aeson's own responses and writes them
 back: the same bytes, every one (`probe/aeson/`: docxty's Haskell backend's
 answers on made-up patients, control characters among them; mugen-app's
@@ -94,6 +107,7 @@ source (or its `packages.default`) there.
 `bend PROOF.bend --verdict` (its laws, rechecked by the BendTT kernel);
 `./mutants.sh` (each mistake in `probe/mutants/` caught by the laws);
 `probe/Words.bend` (aeson's words), `probe/Aeson.bend` (aeson's bytes),
+`probe/Double.bend` (GHC's Double, by Bend and in node),
 `probe/show.mjs` (the loop against the spec, in node; `probe/show-browser.sh`,
 by hand, in WebKit and Chromium);
 `bend FILE.bend --check-only` on each module.
