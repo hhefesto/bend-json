@@ -43,7 +43,8 @@ why, as servant answers them (400): its tokenizer's ("Unexpected
 end-of-input, expecting :"), or "Error in $.key: parsing T(C) failed, ...".
 `Shape.bend` is a body's type as a value (`sh.T`: a record with its Haskell
 name and its fields in the order declared, a Maybe, a list, an enum of
-nullary constructors, Text, Bool, Int, Int64, Double) and `sh.read(t,
+nullary constructors, a sum of constructors with no field or one (an object
+with "tag" and "contents"), a UTCTime, Text, Bool, Int, Int64, Double) and `sh.read(t,
 bytes)`: the body normalized (the declared fields only, in order; a missing
 Maybe null; an integer as its digits), or aeson's words. bend-route reads a
 route's JSON body with it (`rt.Json`). `Int.bend` is a 64-bit integer held

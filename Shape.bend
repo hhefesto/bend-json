@@ -22,6 +22,9 @@ import ../bend-time/Time.bend as T
 #   a list        an array, each element at its index
 #   an enum       one of its constructors' names (a sum of nullary
 #                 constructors: aeson writes each as its name)
+#   a sum         an object whose "tag" names one of its constructors and
+#                 whose "contents" is the constructor's field (constructors
+#                 of no field, `sh.No{}`, or of one: aeson's TaggedObject)
 #   a UTCTime     a string text-iso8601 reads as one (bend-time), written
 #                 back in one form, with its offset
 #   Text, Bool, Int, Int64, Double, any value
@@ -50,6 +53,8 @@ type sh.T is Data:
   sh.Arr{t: sh.T}
   sh.Enum{name: String, tags: List<&2, String>}
   sh.Rec{name: String, fs: List<&2, sh.F>}
+  sh.Sum{name: String, alts: List<&2, sh.F>}
+  sh.No{}
 
 type sh.F is Data:
   sh.F{key: String, t: sh.T}
@@ -198,6 +203,63 @@ def sh.time(j: J.js.Json) -> sh.R():
       sh.time.got(T.tm.zt.read(s))
     case x:
       A.ae.ctx(J.js.Json, "UTCTime", A.ae.mismatch(J.js.Json, "String", x))
+
+# A sum of constructors with no field or one (aeson's TaggedObject "tag"
+# "contents"): an object whose "tag" names a constructor, and whose
+# "contents" is the constructor's field (none for `sh.No{}`: other keys are
+# ignored). An alternative is its tag and its field's shape.
+def sh.alt(alts: List<&2, sh.F>, +s: String) -> Maybe<&2, sh.T>:
+  match alts:
+    case Nil{}:
+      None{}
+    case Con{sh.F{+key, +t}, rest}:
+      Bool.pick(Maybe<&2, sh.T>, String.eq(key, s), Some{t}, sh.alt(rest, s))
+
+def sh.alt.tags(alts: List<&2, sh.F>) -> List<&2, String>:
+  match alts:
+    case Nil{}:
+      []
+    case Con{sh.F{key, t}, rest}:
+      A.ae.show.s(key) <> sh.alt.tags(rest)
+
+def sh.sum.done(s: String, r: sh.R()) -> sh.R():
+  match r:
+    case Fail{e}:
+      Fail{e}
+    case Done{v}:
+      Done{J.js.Obj{["tag", "contents"], [J.js.Str{s}, v]}}
+
+def sh.sum.contents(m: Maybe<&2, J.js.Json>, name: String, +s: String, t: sh.T, k: sh.T -> J.js.Json -> sh.R()) -> sh.R():
+  match m:
+    case None{}:
+      A.ae.no(J.js.Json, "parsing " ++ name ++ "(" ++ s ++ ") failed, key \"contents\" not found")
+    case Some{v}:
+      sh.sum.done(s, A.ae.at(J.js.Json, A.ae.K{"contents"}, k(t, v)))
+
+def sh.sum.alt(m: Maybe<&2, sh.T>, name: String, alts: List<&2, sh.F>, +s: String, ks: List<&2, String>, vs: List<&2, J.js.Json>, k: sh.T -> J.js.Json -> sh.R()) -> sh.R():
+  match m:
+    case None{}:
+      A.ae.at(J.js.Json, A.ae.K{"tag"}, A.ae.no(J.js.Json, "parsing " ++ name ++ " failed, expected tag field to be one of [" ++ String.join(sh.alt.tags(alts), ",") ++ "], but found tag " ++ A.ae.show.s(s)))
+    case Some{sh.No{}}:
+      Done{J.js.Obj{["tag"], [J.js.Str{s}]}}
+    case Some{t}:
+      sh.sum.contents(J.js.find(ks, vs, "contents"), name, s, t, k)
+
+def sh.sum.tag(m: Maybe<&2, J.js.Json>, +name: String, +alts: List<&2, sh.F>, ks: List<&2, String>, vs: List<&2, J.js.Json>, k: sh.T -> J.js.Json -> sh.R()) -> sh.R():
+  match m:
+    case None{}:
+      A.ae.no(J.js.Json, "parsing " ++ name ++ " failed, expected Object with key \"tag\" containing one of [" ++ String.join(sh.alt.tags(alts), ",") ++ "], key \"tag\" not found")
+    case Some{J.js.Str{+s}}:
+      sh.sum.alt(sh.alt(alts, s), name, alts, s, ks, vs, k)
+    case Some{x}:
+      A.ae.at(J.js.Json, A.ae.K{"tag"}, A.ae.no(J.js.Json, "parsing " ++ name ++ " failed, expected Object with key \"tag\" containing one of [" ++ String.join(sh.alt.tags(alts), ",") ++ "], parsing Text failed, expected String, but encountered " ++ A.ae.type.of(x)))
+
+def sh.sum(+name: String, alts: List<&2, sh.F>, j: J.js.Json, k: sh.T -> J.js.Json -> sh.R()) -> sh.R():
+  match j:
+    case J.js.Obj{+ks, +vs}:
+      sh.sum.tag(J.js.find(ks, vs, "tag"), name, alts, ks, vs, k)
+    case x:
+      A.ae.ctx(J.js.Json, name, A.ae.mismatch(J.js.Json, "Object", x))
 def sh.go(+fuel: Nat, m: sh.M) -> sh.R():
   match fuel m:
     case 0n x:
@@ -224,6 +286,10 @@ def sh.go(+fuel: Nat, m: sh.M) -> sh.R():
       sh.arr(j, xs => sh.go(p, sh.Xs{t, xs, 0n}))
     case 1n+p sh.One{sh.Rec{+name, fs}, j}:
       sh.rec(name, j, ks => vs => sh.go(p, sh.Fs{name, fs, ks, vs}))
+    case 1n+p sh.One{sh.No{}, j}:
+      Done{J.js.Null{}}
+    case 1n+p sh.One{sh.Sum{+name, alts}, j}:
+      sh.sum(name, alts, j, t => x => sh.go(p, sh.One{t, x}))
     case 1n+p sh.Fs{name, Nil{}, ks, vs}:
       Done{J.js.Obj{[], []}}
     case 1n+p sh.Fs{+name, Con{sh.F{+key, +t}, rest}, +ks, +vs}:
