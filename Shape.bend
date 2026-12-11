@@ -2,6 +2,7 @@ import Base
 import ./Aeson.bend as A
 import ./Json.bend as J
 import ./Int.bend as I
+import ../bend-time/Time.bend as T
 
 # Shape: a request body's type as a value, and the body read by it as the
 # Haskell backend reads it (aeson's Generic FromJSON with defaultOptions,
@@ -21,6 +22,8 @@ import ./Int.bend as I
 #   a list        an array, each element at its index
 #   an enum       one of its constructors' names (a sum of nullary
 #                 constructors: aeson writes each as its name)
+#   a UTCTime     a string text-iso8601 reads as one (bend-time), written
+#                 back in one form, with its offset
 #   Text, Bool, Int, Int64, Double, any value
 #
 # A handler gives the normalized value to PostgreSQL as one argument (its
@@ -42,6 +45,7 @@ type sh.T is Data:
   sh.Bool{}
   sh.Dbl{}
   sh.Any{}
+  sh.Time{}
   sh.May{t: sh.T}
   sh.Arr{t: sh.T}
   sh.Enum{name: String, tags: List<&2, String>}
@@ -178,6 +182,22 @@ def sh.then(r: sh.R(), k: J.js.Json -> sh.R()) -> sh.R():
     case Done{v}:
       k(v)
 
+
+# a UTCTime (aeson 2.2: text-iso8601's parseUTCTime, bend-time's
+# tm.zt.read): the time with its offset, written in one form
+def sh.time.got(r: Result<&2, &2, String, T.tm.Zt>) -> sh.R():
+  match r:
+    case Done{z}:
+      Done{J.js.Str{T.tm.zt.show(z)}}
+    case Fail{m}:
+      A.ae.no(J.js.Json, "could not parse date: " ++ m)
+
+def sh.time(j: J.js.Json) -> sh.R():
+  match j:
+    case J.js.Str{s}:
+      sh.time.got(T.tm.zt.read(s))
+    case x:
+      A.ae.ctx(J.js.Json, "UTCTime", A.ae.mismatch(J.js.Json, "String", x))
 def sh.go(+fuel: Nat, m: sh.M) -> sh.R():
   match fuel m:
     case 0n x:
@@ -192,6 +212,8 @@ def sh.go(+fuel: Nat, m: sh.M) -> sh.R():
       sh.bool(j)
     case 1n+p sh.One{sh.Dbl{}, j}:
       sh.dbl(j)
+    case 1n+p sh.One{sh.Time{}, j}:
+      sh.time(j)
     case 1n+p sh.One{sh.Any{}, j}:
       Done{j}
     case 1n+p sh.One{sh.Enum{+name, +tags}, j}:
@@ -263,3 +285,9 @@ def sh.ts(k: String) -> sh.F:
 
 def sh.i64s(k: String) -> sh.F:
   sh.F{k, sh.Arr{sh.I64{}}}
+
+def sh.tm(k: String) -> sh.F:
+  sh.F{k, sh.Time{}}
+
+def sh.mtm(k: String) -> sh.F:
+  sh.F{k, sh.May{sh.Time{}}}

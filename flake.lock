@@ -19,6 +19,31 @@
         "type": "github"
       }
     },
+    "bend-time": {
+      "inputs": {
+        "bend-frp": [
+          "bend-frp"
+        ],
+        "nixpkgs": [
+          "bend-time",
+          "bend-frp",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796969783,
+        "narHash": "sha256-lL+RXxT6w4l/c8ZGezk7GODiOmVGOgOjid5TQ/0JvbE=",
+        "owner": "hhefesto",
+        "repo": "bend-time",
+        "rev": "a90d96e3c9d9094b738486c30eb16aa29566c5ba",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hhefesto",
+        "repo": "bend-time",
+        "type": "github"
+      }
+    },
     "bend2": {
       "inputs": {
         "nixpkgs": [
@@ -60,6 +85,7 @@
     "root": {
       "inputs": {
         "bend-frp": "bend-frp",
+        "bend-time": "bend-time",
         "nixpkgs": [
           "bend-frp",
           "nixpkgs"

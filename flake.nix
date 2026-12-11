@@ -5,6 +5,8 @@
     # the pinned Bend (2.0.39, with BendTT for --verdict), as mugen-app's
     bend-frp.url = "github:hhefesto/bend-frp";
     nixpkgs.follows = "bend-frp/nixpkgs";
+    # Shape.bend reads a UTCTime with bend-time's tm.zt.read
+    bend-time = { url = "github:hhefesto/bend-time"; inputs.bend-frp.follows = "bend-frp"; };
   };
 
   outputs = inputs@{ self, nixpkgs, bend-frp, ... }:
@@ -14,10 +16,12 @@
       lib = pkgs.lib;
       bend = bend-frp.packages.${system}.bend;
       # the libraries this one imports (../bend-NAME/), put beside it
-      deps = [  ];
+      deps = [ "time" ];
       modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" ];
       # what the hub's package holds beside hub/Package.bend and the LICENSE
-      hubFiles = modules ++ [ "PROOF" "PROPOSED" ];
+      # (not Shape yet: it imports ../bend-time/, which the hub's package
+      # would have to carry beside it)
+      hubFiles = lib.remove "Shape" modules ++ [ "PROOF" "PROPOSED" ];
       # modules over foreign (C) effects: the check names those defs, and
       # nothing else may fail
       foreign = [ ];
