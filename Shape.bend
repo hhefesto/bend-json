@@ -27,7 +27,8 @@ import ../bend-time/Time.bend as T
 #                 of no field, `sh.No{}`, or of one: aeson's TaggedObject)
 #   a UTCTime     a string text-iso8601 reads as one (bend-time), written
 #                 back in one form, with its offset
-#   Text, Bool, Int, Int64, Double, any value
+#   Text, Bool, Int, Int64, any value
+#   a Double      a number, null (NaN) or the text "-inf" or "+inf"
 #
 # A handler gives the normalized value to PostgreSQL as one argument (its
 # text, `sh.show`), so what a query reads of a body is what the shape let
@@ -81,12 +82,25 @@ def sh.bool(j: J.js.Json) -> sh.R():
     case x:
       A.ae.mismatch(J.js.Json, "Bool", x)
 
+# a Double as aeson 2.2 reads one (parseRealFloat): a number; null, which
+# it reads as NaN; the texts "-inf" and "+inf", its infinities. Each is
+# kept as it came (the number, null, the text)
+def sh.dbl.no(+t: String) -> sh.R():
+  A.ae.ctx(J.js.Json, "Double", A.ae.no(J.js.Json, "unexpected " ++ t))
+
+def sh.dbl.inf(+s: String) -> sh.R():
+  Bool.pick(sh.R(), String.eq(s, "-inf") || String.eq(s, "+inf"), Done{J.js.Str{s}}, sh.dbl.no("String"))
+
 def sh.dbl(j: J.js.Json) -> sh.R():
   match j:
     case J.js.Number{n}:
       Done{J.js.Number{n}}
+    case J.js.Null{}:
+      Done{J.js.Null{}}
+    case J.js.Str{s}:
+      sh.dbl.inf(s)
     case x:
-      A.ae.ctx(J.js.Json, "Double", A.ae.mismatch(J.js.Json, "Number", x))
+      sh.dbl.no(A.ae.type.of(x))
 
 def sh.int.got(r: Result<&2, &2, A.ae.Err, I.in.I>) -> sh.R():
   match r:
