@@ -103,6 +103,12 @@
           node --stack-size=256 -e 'import(process.argv[1]).then((m) => console.log(m.default.report()))' "$PWD/double.mjs" | grep -v '^$' > got.js
           diff probe/double.expected got.js
         '';
+        # js.aeson: aeson's encode of what it decodes (numbers as its
+        # Scientific, keys by name)
+        encode = inSource "encode" [ ] ''
+          bend probe/Encode.bend | grep -v '^$' | tee out
+          ! grep -v '^same ' out
+        '';
         # js.show (the loop) against js.show.spec, and a 14.6 MB list, in node
         # (probe/show-browser.sh: the same in WebKit and Chromium, by hand)
         show = inSource "show" [ pkgs.nodejs ] ''

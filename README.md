@@ -16,6 +16,15 @@ list of thousands of records (`probe/show.mjs`: 4,000 records of 2,500
 characters, 14.6 MB, written back as read; the recursive one runs out of
 Chromium's and node's stack).
 
+`js.aeson(j)` is what aeson's `encode` writes of the value it decodes from
+j's text: keys by name (KeyMap is a Map; of a repeated key, the last) and
+each number as aeson writes the Scientific its parser makes (coefficient:
+the digits written; exponent: the written one less the fraction's
+length): a whole number with that exponent from 0 to 1024 as its digits
+and zeros (`1E+30`, `15e2`), otherwise Data.Scientific's Generic text of
+the normalized digits (`1.50` is `1.5`, `0.015` is `1.5e-2`, `120e-1` is
+`12.0`). `probe/Encode.bend` holds the cases.
+
 A shape (`Codec.bend`, `js.Sh`) describes a type: `js.Val(s)` is the type
 (a function on the description, where aeson has a type class), `js.to(s, v)`
 its JSON as aeson's generic instances make it (fields by name, `Maybe` as

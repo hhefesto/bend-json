@@ -1213,3 +1213,162 @@ def js.texts(m: Maybe<&2, js.Json>) -> List<&2, String>:
       js.strs.go(xs)
     case x:
       []
+
+# Writing as aeson's encode does
+# ------------------------------
+#
+# js.aeson(j) is the text aeson's encode writes of the value aeson reads
+# from j (so js.aeson(v) = encode (decode t) for v = js.parse(t)): an
+# object's keys in order (aeson's KeyMap is a Map: by code point; of a
+# repeated key, the last), and a number as aeson writes the Scientific it
+# reads, coefficient (all the digits written) times 10 to the exponent
+# written less the fraction's length (Data.Aeson.Encoding.Builder's
+# scientific): when that power is from 0 to 1024, the whole number, its
+# digits followed by zeros (1E+30, 15e2 and 1500 are all 1500...0); else
+# Scientific's Generic text of the normalized digits ds and point place e
+# (the value 0.ds 10^e): fixed when 0 <= e <= 7 ("0.15", "1.5", "0.0"),
+# d.ddde<e-1> otherwise ("1.5e-2", "1.0e-8"). Strings as js.show writes
+# them.
+
+# signed numbers as naturals offset by js.ae.Z
+def js.ae.Z() -> Nat:
+  1000000n
+
+def js.ae.lead0(ds: List<&2, js.D>) -> List<&2, js.D>:
+  match ds:
+    case Con{js.D0{}, t}:
+      js.ae.lead0(t)
+    case x:
+      x
+
+def js.ae.trail0(+ds: List<&2, js.D>) -> List<&2, js.D>:
+  List.reverse(&2, js.D, js.ae.lead0(List.reverse(&2, js.D, ds)))
+
+def js.ae.zeros(n: Nat) -> List<&2, js.D>:
+  match n:
+    case 0n:
+      []
+    case 1n+p:
+      js.D0{} <> js.ae.zeros(p)
+
+# the exponent written, offset
+def js.ae.exp(e: js.Exp) -> Nat:
+  match e:
+    case js.ENone{}:
+      js.ae.Z()
+    case js.ESome{False{}, d, ds}:
+      Nat.add(js.ae.Z(), js.ds.val(d <> ds, 0n))
+    case js.ESome{True{}, d, ds}:
+      Nat.sub(js.ae.Z(), js.ds.val(d <> ds, 0n))
+
+# a nonempty digit list as a number's integer digits
+def js.ae.int(neg: Bool, ds: List<&2, js.D>, fs: List<&2, js.D>, e: js.Exp) -> js.Num:
+  match ds:
+    case Nil{}:
+      js.N{neg, js.D0{}, [], fs, e}
+    case Con{d, t}:
+      js.N{neg, d, t, fs, e}
+
+def js.ae.or0(ds: List<&2, js.D>) -> List<&2, js.D>:
+  match ds:
+    case Nil{}:
+      [js.D0{}]
+    case Con{d, t}:
+      d <> t
+
+# the first n digits, padded with zeros
+def js.ae.take(n: Nat, ds: List<&2, js.D>) -> List<&2, js.D>:
+  match n ds:
+    case 0n x:
+      []
+    case 1n+p Nil{}:
+      js.D0{} <> js.ae.take(p, [])
+    case 1n+p Con{d, t}:
+      d <> js.ae.take(p, t)
+
+def js.ae.esome.n(neg: Bool, n: js.Num) -> js.Exp:
+  match n:
+    case js.N{s, d, ds, fs, e}:
+      js.ESome{neg, d, ds}
+
+# a signed exponent's text (offset), as an exponent
+def js.ae.esome(+x: Nat) -> js.Exp:
+  +neg = Nat.is_lt(x, js.ae.Z())
+  +m = Bool.pick(Nat, neg, Nat.sub(js.ae.Z(), x), Nat.sub(x, js.ae.Z()))
+  js.ae.esome.n(neg, js.n.nat(m))
+
+# Generic: ds normalized (no zero first or last), e the point's place (offset)
+def js.ae.generic(+neg: Bool, +ds: List<&2, js.D>, +e: Nat) -> js.Num:
+  +fixed = Nat.is_ge(e, js.ae.Z()) && Nat.is_ge(Nat.add(js.ae.Z(), 7n), e)
+  +k = Nat.sub(e, js.ae.Z())
+  Bool.pick(js.Num, fixed, Bool.pick(js.Num, Nat.is_eq(k, 0n), js.N{neg, js.D0{}, [], ds, js.ENone{}}, js.ae.int(neg, js.ae.take(k, ds), js.ae.or0(List.drop(&2, js.D, ds, k)), js.ENone{})), js.ae.int(neg, List.take(&2, js.D, ds, 1n), js.ae.or0(List.drop(&2, js.D, ds, 1n)), js.ae.esome(Nat.sub(e, 1n))))
+
+# c: the coefficient's digits (no zero first), p: its power of ten (offset)
+def js.ae.num.at(+neg: Bool, +c: List<&2, js.D>, +p: Nat) -> js.Num:
+  +whole = Nat.is_ge(p, js.ae.Z()) && Nat.is_ge(Nat.add(js.ae.Z(), 1024n), p)
+  +zero = List.is_empty(&2, js.D, c)
+  Bool.pick(js.Num, zero, Bool.pick(js.Num, whole, js.N{False{}, js.D0{}, [], [], js.ENone{}}, js.N{False{}, js.D0{}, [], [js.D0{}], js.ENone{}}), Bool.pick(js.Num, whole, js.ae.int(neg, List.append(&2, js.D, c, js.ae.zeros(Nat.sub(p, js.ae.Z()))), [], js.ENone{}), js.ae.generic(neg, js.ae.trail0(c), Nat.add(p, List.length(&2, js.D, c)))))
+
+def js.ae.num(n: js.Num) -> js.Num:
+  match n:
+    case js.N{neg, d, ds, +fs, e}:
+      js.ae.num.at(neg, js.ae.lead0(List.append(&2, js.D, d <> ds, fs)), Nat.sub(js.ae.exp(e), List.length(&2, js.D, fs)))
+
+type js.ae.KV is Data:
+  js.ae.KV{k: String, v: js.Json}
+
+# (k2, v2) into keys in order; a key already there takes the new value
+def js.ae.insert(xs: List<&2, js.ae.KV>, +k2: String, +v2: js.Json) -> List<&2, js.ae.KV>:
+  match xs:
+    case Nil{}:
+      [js.ae.KV{k2, v2}]
+    case Con{js.ae.KV{+k, +v}, +t}:
+      js.if(List<&2, js.ae.KV>, String.eq(k2, k), u => js.ae.KV{k2, v2} <> t, u => js.if(List<&2, js.ae.KV>, String.is_lt(k2, k), w => js.ae.KV{k2, v2} <> js.ae.KV{k, v} <> t, w => js.ae.KV{k, v} <> js.ae.insert(t, k2, v2)))
+
+def js.ae.sort(ks: List<&2, String>, vs: List<&2, js.Json>, acc: List<&2, js.ae.KV>) -> List<&2, js.ae.KV>:
+  match ks vs:
+    case Con{k, tk} Con{v, tv}:
+      js.ae.sort(tk, tv, js.ae.insert(acc, k, v))
+    case x y:
+      acc
+
+def js.ae.keys(xs: List<&2, js.ae.KV>) -> List<&2, String>:
+  match xs:
+    case Nil{}:
+      []
+    case Con{js.ae.KV{k, v}, t}:
+      k <> js.ae.keys(t)
+
+def js.ae.vals(xs: List<&2, js.ae.KV>) -> List<&2, js.Json>:
+  match xs:
+    case Nil{}:
+      []
+    case Con{js.ae.KV{k, v}, t}:
+      v <> js.ae.vals(t)
+
+def js.ae.obj(+xs: List<&2, js.ae.KV>) -> js.Json:
+  js.Obj{js.ae.keys(xs), js.ae.vals(xs)}
+
+# values as aeson reads them back: numbers normalized, keys in order
+def js.ae.norms(xs: List<&2, js.Json>) -> List<&2, js.Json>:
+  match xs:
+    case Nil{}:
+      []
+    case Con{js.Number{n}, t}:
+      js.Number{js.ae.num(n)} <> js.ae.norms(t)
+    case Con{js.Arr{ys}, t}:
+      js.Arr{js.ae.norms(ys)} <> js.ae.norms(t)
+    case Con{js.Obj{ks, vs}, t}:
+      js.ae.obj(js.ae.sort(ks, js.ae.norms(vs), [])) <> js.ae.norms(t)
+    case Con{j, t}:
+      j <> js.ae.norms(t)
+
+def js.ae.first(xs: List<&2, js.Json>) -> js.Json:
+  match xs:
+    case Con{j, t}:
+      j
+    case Nil{}:
+      js.Null{}
+
+def js.aeson(j: js.Json) -> String:
+  js.show(js.ae.first(js.ae.norms([j])))
