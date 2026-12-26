@@ -17,7 +17,7 @@
       bend = bend-frp.packages.${system}.bend;
       # the libraries this one imports (../bend-NAME/), put beside it
       deps = [ "time" ];
-      modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" "Double" ];
+      modules = [ "Json" "Codec" "Real" "Int" "Aeson" "Shape" "Double" "Doc" ];
       # what the hub's package holds beside hub/Package.bend and the LICENSE
       # (not Shape yet: it imports ../bend-time/, which the hub's package
       # would have to carry beside it)
@@ -102,6 +102,16 @@
           bend probe/Double.bend -o double.mjs
           node --stack-size=256 -e 'import(process.argv[1]).then((m) => console.log(m.default.report()))' "$PWD/double.mjs" | grep -v '^$' > got.js
           diff probe/double.expected got.js
+        '';
+        # Doc.bend: its cases worked by hand from JsonDoc.hs, in Bend's run
+        # and in node
+        doc = inSource "doc" [ pkgs.clang pkgs.nodejs ] ''
+          bend probe/Doc.bend | tee out
+          test "$(grep -o 'ok   ' out | wc -l)" = 26
+          ! grep -q FAIL out
+          bend probe/Doc.bend -o doc.mjs
+          node -e 'import(process.argv[1]).then((m) => console.log(m.default.main()))' "$PWD/doc.mjs" | tee out.js
+          test "$(grep -c '^ok   ' out.js)" = 26
         '';
         # js.aeson: aeson's encode of what it decodes (numbers as its
         # Scientific, keys by name)

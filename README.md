@@ -81,6 +81,26 @@ there this module gives the nearest. `probe/double-oracle.hs` (runghc)
 writes `probe/Double.bend` and the answers GHC gives,
 `probe/double.expected` (2782 cases); Bend's run and node's give them all.
 
+**A document as written** (`Doc.bend`, `jd.*`): for an editor of JSON
+files, a tree that keeps a number as the text the file wrote (`1.928e+06`,
+`1385.0`), an object's members in the file's order, duplicates included,
+and strings unescaped (a `\u` pair joined, a lone surrogate U+FFFD).
+`jd.parse(s)`: RFC 8259 strictly, or where it stops being JSON (offset in
+characters, line, column, what was expected); `jd.text(eol, n)` and
+`jd.save(eol, n)`, the tree written back as AAnalyzer's
+JSONReaderAndEditor writes it (two spaces per level, one member per line,
+empty containers on one line; `\b \f \n \r \t` named, other control
+characters `\u00xx`, everything else as itself); `jd.at`, `jd.modify`,
+`jd.delete` by a path of child indices. The port of the reading and writing
+half of aanalyzer-frontend-reflex's JsonDoc.hs. `probe/Doc.bend`: 26 cases
+worked by hand from the Haskell; `probe/DocRt.bend` with
+`probe/doc-cmp.mjs` writes each of 17 project files (.filj) and two
+synthetic ones of 170 KB as that frontend's test port of the reference
+writes them (`json_editor_save_test.cjs`): all the same. The reader keeps
+the text it reads flat in a JavaScript build (white space is dropped, not
+consed again): 88 KB in 0.3 s, 170 KB in 0.7 s in node, on its default
+stack. Reading is one pass over the text, not split across cores.
+
 **Checked.** `probe/Aeson.bend` reads aeson's own responses and writes them
 back: the same bytes, every one (`probe/aeson/`: docxty's Haskell backend's
 answers on made-up patients, control characters among them; mugen-app's

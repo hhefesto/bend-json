@@ -5,7 +5,8 @@
 # that is not what a reader wants), Real.bend (a time as the Double Haskell
 # writes), Double.bend (GHC's Double: + - * /, cos, sin, showFFloat, read),
 # Aeson.bend (a body read as aeson 2.2 reads it, with its words when it
-# does not read) and Int.bend (aeson's Int and Int64); the laws in
+# does not read), Int.bend (aeson's Int and Int64) and Doc.bend (a JSON
+# document as written: number texts and member order kept); the laws in
 # PROPOSED.bend, proved in PROOF.bend. (Shape.bend imports bend-time, so it
 # is on GitHub only.)
 #
@@ -14,6 +15,7 @@
 import Base
 import ./Aeson.bend as Aeson
 import ./Codec.bend as Codec
+import ./Doc.bend as Doc
 import ./Double.bend as Double
 import ./Int.bend as Int
 import ./Json.bend as Json
