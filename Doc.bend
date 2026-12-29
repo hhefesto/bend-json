@@ -449,10 +449,26 @@ def jd.col(s: String, +n: Nat) -> Nat:
     case SCon{Chr{+c}, t}:
       jd.col(t, jd.if(Nat, U32.is_eq(c, 10), u => 0n, u => Nat.add(n, 1n)))
 
+# the line breaks and the column in the first k characters of s, walked
+# once by a tail call (no copy of them: a long document's error stays
+# within the stack)
+def jd.lc(+k: Nat, s: String, +nl: Nat, +col: Nat) -> Nat & Nat:
+  match k s:
+    case 0n x:
+      (nl, col)
+    case 1n+m SNil{}:
+      (nl, col)
+    case 1n+m SCon{Chr{+c}, t}:
+      jd.lc(m, t, jd.if(Nat, U32.is_eq(c, 10), u => Nat.add(nl, 1n), u => nl), jd.if(Nat, U32.is_eq(c, 10), u => 0n, u => Nat.add(col, 1n)))
+
+def jd.error.of(+off: Nat, p: Nat & Nat, +what: String) -> jd.Error:
+  match p:
+    case (+nl, +col):
+      jd.Error{off, Nat.add(nl, 1n), Nat.add(col, 1n), what}
+
 def jd.error.at(+src: String, +at: String, +what: String) -> jd.Error:
   +off = Nat.sub(String.length(src), String.length(at))
-  +before = jd.take(off, src)
-  jd.Error{off, Nat.add(jd.count.nl(before, 0n), 1n), Nat.add(jd.col(before, 0n), 1n), what}
+  jd.error.of(off, jd.lc(off, src, 0n, 0n), what)
 
 def jd.parse.end(+src: String, p: jd.P) -> jd.Read:
   match p:
